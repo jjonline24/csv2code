@@ -1,0 +1,173 @@
+import React, { useState } from 'react';
+import Papa from 'papaparse';
+import { Download, FileText, CheckCircle } from 'lucide-react';
+
+export default function CSVToArrayConverter() {
+  const [arrayCode, setArrayCode] = useState('');
+  const [rowCount, setRowCount] = useState(0);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isComplete, setIsComplete] = useState(false);
+
+  const handleFileUpload = (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    setIsProcessing(true);
+    setIsComplete(false);
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const fileContent = e.target.result;
+      
+      Papa.parse(fileContent, {
+        header: true,
+        skipEmptyLines: true,
+        dynamicTyping: true,
+        complete: (results) => {
+          const data = results.data;
+          setRowCount(data.length);
+          
+          // แปลงข้อมูลเป็น array format
+          const arrayLines = data.map(row => {
+            const txnId = row.Transaction_ID || '';
+            const date = row.Date || '';
+            const customerId = row.Customer_ID || '';
+            const category = row.Product_Category || '';
+            const amount = row.Sales_Amount || 0;
+            const region = row.Region || '';
+            
+            return `["${txnId}", "${date}", "${customerId}", "${category}", ${amount}, "${region}"]`;
+          });
+          
+          // สร้างโค้ดที่สมบูรณ์
+          const code = `const fullData = [\n    ${arrayLines.join(',\n    ')}\n];`;
+          
+          setArrayCode(code);
+          setIsProcessing(false);
+          setIsComplete(true);
+        },
+        error: (error) => {
+          console.error('Error parsing CSV:', error);
+          setIsProcessing(false);
+          alert('เกิดข้อผิดพลาดในการอ่านไฟล์');
+        }
+      });
+    };
+    
+    reader.onerror = () => {
+      setIsProcessing(false);
+      alert('เกิดข้อผิดพลาดในการอ่านไฟล์');
+    };
+    
+    reader.readAsText(file);
+  };
+
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(arrayCode);
+    alert('คัดลอกโค้ดเรียบร้อยแล้ว! 📋');
+  };
+
+  const downloadAsFile = () => {
+    const blob = new Blob([arrayCode], { type: 'text/javascript' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'fullData.js';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-blue-50 p-6">
+      <div className="max-w-6xl mx-auto">
+        <div className="bg-white rounded-2xl shadow-xl p-8">
+          <div className="text-center mb-8">
+            <h1 className="text-3xl font-bold text-gray-800 mb-2">
+              CSV to JavaScript Array Converter
+            </h1>
+            <p className="text-gray-600">
+              แปลงไฟล์ CSV เป็น JavaScript Array (2000 แถว)
+            </p>
+          </div>
+
+          {!arrayCode && (
+            <div className="text-center py-12">
+              <FileText className="w-16 h-16 text-purple-500 mx-auto mb-4" />
+              <p className="text-gray-600 mb-6">
+                กรุณาอัปโหลดไฟล์ CSV ของคุณ
+              </p>
+              <label className="inline-block">
+                <input
+                  type="file"
+                  accept=".csv"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  disabled={isProcessing}
+                />
+                <span className="bg-gradient-to-r from-purple-600 to-blue-600 text-white px-8 py-3 rounded-lg font-semibold hover:from-purple-700 hover:to-blue-700 transition-all transform hover:scale-105 cursor-pointer inline-block disabled:opacity-50">
+                  {isProcessing ? 'กำลังประมวลผล...' : 'เลือกไฟล์ CSV'}
+                </span>
+              </label>
+            </div>
+          )}
+
+          {isComplete && arrayCode && (
+            <div className="space-y-6">
+              <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-center gap-3">
+                <CheckCircle className="w-6 h-6 text-green-600" />
+                <div>
+                  <p className="text-green-800 font-semibold">
+                    แปลงข้อมูลสำเร็จ!
+                  </p>
+                  <p className="text-green-700 text-sm">
+                    ประมวลผลข้อมูล {rowCount.toLocaleString()} แถวเรียบร้อย
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <button
+                  onClick={copyToClipboard}
+                  className="flex-1 bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2"
+                >
+                  <FileText className="w-5 h-5" />
+                  คัดลอกโค้ด
+                </button>
+                <button
+                  onClick={downloadAsFile}
+                  className="flex-1 bg-green-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-green-700 transition-colors flex items-center justify-center gap-2"
+                >
+                  <Download className="w-5 h-5" />
+                  ดาวน์โหลดไฟล์
+                </button>
+              </div>
+
+              <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                <div className="flex justify-between items-center mb-2">
+                  <h3 className="font-semibold text-gray-700">ตัวอย่างโค้ด (50 แถวแรก)</h3>
+                  <span className="text-sm text-gray-500">
+                    ทั้งหมด {rowCount} แถว
+                  </span>
+                </div>
+                <pre className="bg-gray-900 text-green-400 p-4 rounded-lg overflow-x-auto text-xs max-h-96 overflow-y-auto">
+                  <code>{arrayCode.split('\n').slice(0, 52).join('\n') + '\n    ...\n];'}</code>
+                </pre>
+              </div>
+
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <h4 className="font-semibold text-blue-900 mb-2">📝 วิธีใช้งาน:</h4>
+                <ol className="text-blue-800 text-sm space-y-1 list-decimal list-inside">
+                  <li>กดปุ่ม "คัดลอกโค้ด" เพื่อคัดลอกโค้ดทั้งหมด</li>
+                  <li>นำไปวางในไฟล์ JavaScript ของคุณ</li>
+                  <li>หรือกดปุ่ม "ดาวน์โหลดไฟล์" เพื่อบันทึกเป็นไฟล์ fullData.js</li>
+                </ol>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
